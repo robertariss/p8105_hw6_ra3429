@@ -1,0 +1,203 @@
+---
+title: "HW5 for P8105"
+output: github_document
+---
+
+Loading packages and data:
+
+```{r}
+library(tidyverse)
+library(patchwork)
+set.seed(1)
+```
+
+# Problem 1: Birthday Simulation
+
+We create a function that simulate n people in a room with birthdays assigned to days 1-365 and outputs if there are any duplicated birthdays. 
+```{r}
+shared_birthday = function(n) {
+  
+  birthday_data = sample(1:365, size = n, replace = TRUE)
+  
+  return(any(duplicated(birthday_data)))
+    
+}
+```
+
+Now we run this function for sample size from 2 to 50 with 10k iterations. 
+```{r}
+shared_birthday_sim_df =
+  expand_grid(
+    sample_size = 2:50,
+    iter = 1:10000
+  ) |> 
+  mutate(
+    shared_bday = map_lgl(sample_size, shared_birthday)
+  )
+```
+
+Then, we calculate the probability of a shared birthday per sample size by grouping first by sample size
+```{r}
+probability_df =
+  shared_birthday_sim_df |> 
+  group_by(sample_size) |>
+  summarize(
+    prob = mean(shared_bday)
+  )
+```
+
+Plotting probabilities as a function 
+```{r}
+probability_df |> 
+  ggplot(aes(x = sample_size, y = prob)) +
+  geom_point() +
+  labs(
+    x = "Group Size (n)",
+    y = "Probability of a Shared Birthday",
+    title = "Shared Birthday Simulation"
+  )
+```
+We see that per group size 2:50 over 10,000 iterations, the higher the group size, the higher probability of a shared birthday. 
+At group size > 40, the probability increases seem to taper off. 
+
+# Problem 2: Experimental Data
+
+First, we iterate bind rows to generate a combined dataframe. We tidy the dataset as well. 
+```{r include=FALSE}
+
+experiment_df =
+  tibble(
+    files = list.files("./data/exp_data/"),
+    path = str_c("./data/exp_data/", files)
+  ) |> 
+  mutate(data = map(path, read_csv)) |> 
+  unnest() |>
+  mutate(
+    files = str_replace(files, ".csv", ""),
+    group = str_sub(files, 1, 3)
+  ) |> 
+  janitor::clean_names() |> 
+  pivot_longer(
+    week_1:week_8,
+    names_to = "week",
+    values_to = "outcome",
+    names_prefix = "week_") |> 
+  mutate(week = as.numeric(week)) |> 
+  select(group, subj = files, week, outcome) |>
+  relocate(subj, group)
+
+```
+
+Then, we generate a spaghetti plot showing observations on each subject over time.
+```{r fig.width=14}
+experiment_df |> 
+  ggplot(aes(x = week, y = outcome, group = subj, color = group)) + 
+  geom_point() + 
+  geom_path() + 
+  facet_grid(~group) +
+  labs(
+    x = "Week",
+    y = "Outcome",
+    title = "Outcome Observations of Each Subject Over Time Between Control and Experimental Groups"
+  )
+
+```
+Here we see that in the control group, the outcome variable stayed relatively stable over the 8 weeks. However, in the experimental group, the outcome variable increased over time in all of the subjects.
+
+# Problem 3: The Null Hypothesis
+
+First, we create a function where n is fixed at 30 and sigma is fixed at 5. We generate simulation data from a random normal distribution and run a t test assuming the population mean of 0 at a alpha of 0.05. 
+```{r}
+sim_mean_sd = function(n = 30, mu = n, sigma = 5) {
+  
+  sim_data = tibble(
+    x = rnorm(n, mean = mu, sd = sigma), 
+  )
+  
+  t.test(sim_data, mu = 0, conf.level = 0.95) |>
+    broom::tidy() |>
+    select(
+      mu_hat = estimate, 
+      p_value = p.value
+    )
+}
+```  
+
+We then run this 5000 iterations with a set mu of 0
+```{r}
+t_test_results_df =   
+  map(1:5000, \(i) sim_mean_sd(30, 0, 5)) |>
+  bind_rows()
+```
+
+We repeat this for population mean of 1, 2, 3, 4, 5, 6 over 5000 iterations generating a rejected TRUE/FALSE variable
+```{r}
+sim_2_results_df = 
+  expand_grid(
+    pop_mu = 1:6,
+    iter = 1:5000
+  ) |>
+  mutate(
+    estimate_df = map(pop_mu, \(m) sim_mean_sd(n = 30, mu = m, sigma = 5))
+  ) |>
+  unnest(estimate_df) |>
+  mutate(
+    rejected = p_value < 0.05
+  )
+```
+
+Plotting the power or proportion of null rejected vs. the true value of mu. 
+```{r}
+sim_2_results_df |> 
+  group_by(pop_mu) |>
+  summarize(
+    proportion = mean(rejected)
+  ) |>
+  ggplot(aes(x = pop_mu, y = proportion)) +
+  geom_point() +
+  labs(
+    x = "Population Mean (mu)",
+    y = "Power at alpha = 0.05",
+    title = "Statistical Power vs. True Effect Size"
+  ) +
+  theme_minimal()
+```
+We see that as the population mean increases, the power of the test increases as well following an exponential pattern. This is expected.  
+
+We will now explore the relationship between the Sample mean and population mean overall and in restricted to rejected hypothesis. 
+```{r fig.width= 14}
+plot_avg_mu_hat =   
+  sim_2_results_df |> 
+  group_by(pop_mu) |>
+  summarize(
+    avg_mu_hat = mean(mu_hat)
+  ) |> 
+  ggplot(aes(x = pop_mu, y = avg_mu_hat)) +
+  geom_point() +
+  labs(
+    x = "Population Mean (mu)",
+    y = "Mean Sample Mean (mu hat)",
+    title = "Average Sample Mean vs. Population Mean Overall"
+  ) +
+  theme_minimal()
+
+plot_avg_mu_hat_rejected =
+  sim_2_results_df |>
+  filter(rejected == "TRUE") |> 
+  group_by(pop_mu) |>
+  summarize(
+    avg_mu_hat = mean(mu_hat)
+  ) |> 
+  ggplot(aes(x = pop_mu, y = avg_mu_hat)) +
+  geom_point() +
+  labs(
+    x = "Population Mean (mu)",
+    y = "Mean Sample Mean (mu hat)",
+    title = "Average Sample Mean vs. Population Mean Among Null Hypothesis Rejected "
+  ) +
+  theme_minimal()
+  
+plot_avg_mu_hat + plot_avg_mu_hat_rejected   
+
+```
+Here we see that when looking overall, the mean sample mean is equivalent to the population mean. However, when looking at tests where the null hypothesis was rejected, we see that for lower population means 1, 2, 3, the sample mean is higher than the population mean. This happens because when we set the population mean to higher levels at 4, 5, or 6, there is a larger effect size and we have higher power. 
