@@ -107,6 +107,7 @@ We will import central park weather data.
 ```{r}
 library(p8105.datasets)
 data("weather_df")
+set.seed(1)
 ```
 
 Then, we filter to central park only. We draw 5000 bootstrap samples and fit a linear regression to each with tmax as the outcome and tmin and prcp as the predictors. Then, we extract r-squared from each of the 5000 models using broom::glance.We repeat this using broom::tidy to extract the coefficients. We use pivot_wider so that tmin and prcp each have their own column, then multiply them to generate beta 1 * beta 2.
