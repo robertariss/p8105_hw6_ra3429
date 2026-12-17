@@ -51,4 +51,51 @@ baltimore_glm |>
   knitr::kable(digits = 2)
 ```
 
-Here we see that males had 0.426 times the odds of 
+Here we see that males had 0.426 times the odds of homicide being solved compared to females which was statistically significant. 
+
+Next, we want to run glm for every city in our data and extract the adjusted odds ratio (and CI) for solving homicides comparing male victims to female victims.
+```{r}
+city_glm_df = 
+  homicide_df |>
+  nest(data = -city_state) |>
+  mutate(
+    models = map(data, \(df) glm(solved ~ victim_age + victim_sex + victim_race, data = df, family = binomial())),
+    results = map(models, \(mod) broom::tidy(mod, conf.int = TRUE))
+  ) |>
+  select(city_state, results) |>
+  unnest(results) |>
+  filter(term == "victim_sexMale") |>
+  mutate(
+    OR = exp(estimate),
+    OR_low = exp(conf.low),
+    OR_high = exp(conf.high)
+  ) |>
+  select(city_state, OR, OR_low, OR_high)  
+
+city_glm_df |> 
+  arrange(desc(OR)) |>
+  knitr::kable(digits = 2)
+```
+
+We display a table as seen that arranges the OR for solved status by highest to lowest.
+
+We will visualize this on a plot which is easier to interpret. 
+
+```{r fig.height = 10, fig.width = 8}
+city_glm_df |>
+  mutate(city_state = fct_reorder(city_state, OR)) |>
+  ggplot(aes(x = OR, y = city_state)) +
+  geom_point() +
+  geom_errorbar(aes(xmin = OR_low, xmax = OR_high)) +
+  geom_vline(xintercept = 1, linetype = "dashed") +
+  labs(
+    title = "Adjusted Odds Ratios for Solved Homicides by City",
+    x = "Odds Ratio (Male vs. Female Victims)",
+    y = "City"
+  ) +
+  theme_minimal()
+```
+* Adjusted for victim age and victim race
+
+This Forrest plot shows that we see that in most cities, the odds ratio is below 1. This means that homicides with male victims have lower odds of being solved than those with female victims when adjusted for victim age and race. The confidence interval is  below 1 in approximately 20 cases. New York, NY has the lowest odds ratio at 0.26 and Albuquerque, NM has the highest at 1.77. A few cities have odds ratios above 1, but all of their confidence intervals include one so they are not statistically significant. Confidence interval width also varies significantly such as in Albuquerque the CI is much wider than Chicago which means the estimates are less precise. 
+  
