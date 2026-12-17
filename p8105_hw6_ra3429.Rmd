@@ -29,3 +29,26 @@ homicide_df =
   )
 ```
 
+Next, we will fit a logistic regression model with resolved vs unresolved as the outcome and victim age, sex, and race as predictors. 
+
+```{r}
+baltimore_df = 
+  homicide_df |>
+  filter(city_state == "Baltimore, MD")
+
+baltimore_glm = 
+  glm(solved ~ victim_age + victim_sex + victim_race, data = baltimore_df, family = binomial())
+
+baltimore_glm |>
+  broom::tidy(conf.int = TRUE) |>
+  mutate(
+    OR = exp(estimate),
+    OR_low = exp(conf.low),
+    OR_high = exp(conf.high)
+  ) |>
+  filter(term == "victim_sexMale") |>
+  select(term, OR, OR_low, OR_high) |>
+  knitr::kable(digits = 2)
+```
+
+Here we see that males had 0.426 times the odds of 
