@@ -13,11 +13,18 @@ library(tidyverse)
 
 We are interested in identifying the risk factors associated with unsolved homicide. 
 
-First, import and tidy the data set. Create a variable of city and state and a variable 
+First, import and tidy the data set. Create a variable of city and state and a variable solved as closed by arrest. Filtering to exclude Dallas Phoenix and Kansas. 
 ```{r}
 homicide_df = 
   read_csv("./data/homicide-data.csv") |>
   janitor::clean_names() |> 
-  
+  mutate(
+    city_state = str_c(city, ", ", state),
+    solved = as.numeric(disposition == "Closed by arrest"),
+    victim_age = as.numeric(victim_age)
+  ) |>
+  filter(
+    !(city_state %in% c("Dallas, TX", "Phoenix, AZ", "Kansas City, MO", "Tulsa, AL")
+    ))
 ```
 
