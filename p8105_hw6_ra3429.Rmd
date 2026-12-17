@@ -7,6 +7,7 @@ Loading packages and data:
 
 ```{r}
 library(tidyverse)
+library(patchwork)
 ```
 
 # Problem 1: Unsolved Homicide Factors
@@ -108,12 +109,88 @@ library(p8105.datasets)
 data("weather_df")
 ```
 
+Then, we filter to central park only. We draw 5000 bootstrap samples and fit a linear regression to each with tmax as the outcome and tmin and prcp as the predictors. Then, we extract r-squared from each of the 5000 models using broom::glance.We repeat this using broom::tidy to extract the coefficients. We use pivot_wider so that tmin and prcp each have their own column, then multiply them to generate beta 1 * beta 2.
+
 ```{r}
 central_park_df = 
   weather_df |>
   filter(name == "CentralPark_NY")
+
+central_park_bootstrap = 
+  central_park_df |>
+  modelr::bootstrap(n = 5000) |>
+  mutate(
+    models = map(strap, \(df) lm(tmax ~ tmin + prcp, data = df))
+  )
+
+r_squared_df = 
+  central_park_bootstrap |>
+  mutate(results = map(models, broom::glance)) |>
+  select(.id, results) |>
+  unnest(results)
+
+beta_df = 
+  central_park_bootstrap |>
+  mutate(results = map(models, broom::tidy)) |>
+  select(.id, results) |>
+  unnest(results) |>
+  select(.id, term, estimate) |>
+  pivot_wider(
+    names_from = term,
+    values_from = estimate
+  ) |>
+  mutate(beta_product = tmin * prcp)
 ```
 
+Plotting the distribution of both estimates across the 5000 bootstrap samples.
+```{r}
+r_squared_plot = 
+  r_squared_df |>
+  ggplot(aes(x = r.squared)) +
+  geom_density() +
+  labs(
+    title = "Bootstrap Distribution of R-squared",
+    x = "R-squared",
+    y = "Density"
+  ) +
+  theme_minimal()
+
+beta_product_plot = 
+  beta_df |>
+  ggplot(aes(x = beta_product)) +
+  geom_density() +
+  labs(
+    title = "Bootstrap Distribution of Beta 1 * Beta 2",
+    x = "Beta 1 * Beta 2",
+    y = "Density"
+  ) +
+  theme_minimal()
+
+r_squared_plot + beta_product_plot
+
+r_squared_df |>
+  summarize(
+    ci_lower = quantile(r.squared, 0.025),
+    ci_upper = quantile(r.squared, 0.975)
+  ) |> 
+  knitr::kable(
+    digits = 3,
+    col.names = c("Lower 95% CI", "Upper 95% CI"),
+    caption = "Bootstrap 95% CI for R-squared"
+  )
+
+beta_df |>
+  summarize(
+    ci_lower = quantile(beta_product, 0.025),
+    ci_upper = quantile(beta_product, 0.975)
+  ) |> 
+  knitr::kable(
+    digits = 4,
+    col.names = c("Lower 95% CI", "Upper 95% CI"),
+    caption = "Bootstrap 95% CI for Beta 1 * Beta 2"
+  )
+```
+Here we see that the r-squared values are centered around 0.91 with a slight left skew. This means that tmin and prcp explain most of the variation in tmax. The beta 1 * beta 2 values are roughly symmetric and centered just below 0, at around -0.002. Finally, we calculate the 95% confidence intervals using the 2.5% and 97.5% quantiles of the bootstrap estimates. We see that the 95% CI for r-squared is 0.894 to 0.928. The interval is narrow, so r-squared is estimated precisely. The 95% CI for beta 1 * beta 2 is -0.0051 to 0.0012. This interval includes 0, which is consistent with the prcp coefficient being close to 0.
 
 # Problem 3: Birthweight
   
