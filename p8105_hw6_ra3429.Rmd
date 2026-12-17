@@ -195,8 +195,92 @@ Here we see that the r-squared values are centered around 0.9 with a slight left
 
 # Problem 3: Birthweight
 
-```{r}
+We are interested in modeling birthweight. 
 
+## Import and Cleaning
+
+First, we import and clean the birthweight data. We convert babysex, frace, mrace, and malform from numeric codes to factor type variables. For frace and mrace, we order the categories by frequency so that the most common group is the reference in our regression models.
+
+```{r}
+birthweight_df = 
+  read_csv("./data/birthweight.csv") |>
+  janitor::clean_names() |>
+  mutate(
+    babysex = case_match(babysex, 1 ~ "male", 2 ~ "female"),
+    babysex = as.factor(babysex),
+  frace = 
+      case_match(
+        frace,
+        1 ~ "White",
+        2 ~ "Black",
+        3 ~ "Asian",
+        4 ~ "Puerto Rican",
+        8 ~ "Other",
+        9 ~ "Unknown"),
+  frace = fct_infreq(frace),
+  mrace = 
+      case_match(
+        mrace,
+        1 ~ "White",
+        2 ~ "Black",
+        3 ~ "Asian",
+        4 ~ "Puerto Rican",
+        8 ~ "Other"),
+  mrace = fct_infreq(mrace),
+  malform = case_match(malform, 0 ~ "absent", 1 ~ "present"),
+  malform = as.factor(malform)
+  )
 ```
-  
+
+## Missing Data
+
+We then provide a table to display any missing data. 
+```{r}
+birthweight_df |>
+  summarize(
+    across(everything(), ~ sum(is.na(.)))
+  ) |>
+  pivot_longer(
+    everything(),
+    names_to = "variable",
+    values_to = "n_missing"
+  ) |>
+  knitr::kable(caption = "Missing values by variable")
+```
+There's no missing data. 
+
+## Modeling Birth weight
+
+Taking a clinical approach to birthweight, we attempt to identify factors a priori that would be clinically relevant determinants of birth weight. These include: baby length, baby head circumference, gestational weeks, average number of cigarette smoked per day, and mother's weight gain during pregnancy. We preferred a limited amount of predictors to prevent overfitting and to be clinically useful. 
+
+```{r}
+birthweight_model = 
+  lm(bwt ~ blength + bhead + gaweeks + smoken + wtgain, data = birthweight_df)
+
+birthweight_model |>
+  broom::tidy() |>
+  select(term, estimate, std.error, p.value) |>
+  knitr::kable(digits = 3)
+```
+
+Here we see that birth length, birth head circumference, gestational weeks, cigarettes smoked per day, and mother's weight gain were all significant predictors of birth weight. 
+
+PLotting residuals
+```{r}
+birthweight_df |>
+  modelr::add_predictions(birthweight_model) |>
+  modelr::add_residuals(birthweight_model) |>
+  ggplot(aes(x = pred, y = resid)) +
+  geom_point(alpha = 0.3) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(
+    title = "Model Residuals vs. Fitted Values",
+    x = "Fitted Birthweight (grams)",
+    y = "Residuals (grams)"
+  ) +
+  theme_minimal()
+```
+
+
+
   
