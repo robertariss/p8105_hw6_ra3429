@@ -99,3 +99,21 @@ city_glm_df |>
 
 This Forrest plot shows that we see that in most cities, the odds ratio is below 1. This means that homicides with male victims have lower odds of being solved than those with female victims when adjusted for victim age and race. The confidence interval is  below 1 in approximately 20 cases. New York, NY has the lowest odds ratio at 0.26 and Albuquerque, NM has the highest at 1.77. A few cities have odds ratios above 1, but all of their confidence intervals include one so they are not statistically significant. Confidence interval width also varies significantly such as in Albuquerque the CI is much wider than Chicago which means the estimates are less precise. 
   
+# Problem 2: Central Park Weather!
+
+We will import central park weather data. 
+
+```{r}
+library(p8105.datasets)
+data("weather_df")
+```
+
+```{r}
+central_park_df = 
+  weather_df |>
+  filter(name == "CentralPark_NY")
+```
+
+
+# Problem 3: Birthweight
+  
