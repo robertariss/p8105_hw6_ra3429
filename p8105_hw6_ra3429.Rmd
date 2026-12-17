@@ -191,7 +191,12 @@ beta_df |>
     caption = "Bootstrap 95% CI for Beta 1 * Beta 2"
   )
 ```
-Here we see that the r-squared values are centered around 0.91 with a slight left skew. This means that tmin and prcp explain most of the variation in tmax. The beta 1 * beta 2 values are roughly symmetric and centered just below 0, at around -0.002. Finally, we calculate the 95% confidence intervals using the 2.5% and 97.5% quantiles of the bootstrap estimates. We see that the 95% CI for r-squared is 0.894 to 0.928. The interval is narrow, so r-squared is estimated precisely. The 95% CI for beta 1 * beta 2 is -0.0051 to 0.0012. This interval includes 0, which is consistent with the prcp coefficient being close to 0.
+Here we see that the r-squared values are centered around 0.9 with a slight left skew. This means that tmin and prcp explain most of the variation in tmax. The beta 1 * beta 2 values are roughly symmetric and centered just below 0, at around -0.002. Finally, we calculate the 95% confidence intervals using the 2.5% and 97.5% quantiles of the bootstrap estimates. We see that the 95% CI for r-squared is 0.894 to 0.928. The interval is narrow, so r-squared is estimated precisely. The 95% CI for beta 1 * beta 2 is -0.0051 to 0.0012. This interval includes 0, which is consistent with the prcp coefficient being close to 0.
 
 # Problem 3: Birthweight
+
+```{r}
+
+```
+  
   
