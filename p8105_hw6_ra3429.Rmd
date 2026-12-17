@@ -265,7 +265,8 @@ birthweight_model |>
 
 Here we see that birth length, birth head circumference, gestational weeks, cigarettes smoked per day, and mother's weight gain were all significant predictors of birth weight. 
 
-PLotting residuals
+Plotting residuals to understand the fit of my model.
+
 ```{r}
 birthweight_df |>
   modelr::add_predictions(birthweight_model) |>
@@ -281,6 +282,81 @@ birthweight_df |>
   theme_minimal()
 ```
 
+Overall, we see that the residuals are centered around 0 for fitted birth weights from 2000 - 4000 g, which is where the majority of our data lies. We see that residuals within this fitted birth weight range around ~ 500 g. At fitted values below 1000 grams, the residuals are all positive, so the model underestimates birth weight in the smallest babies. There is also two negative fitted values which is not possible. This model works reasonably well. 
 
+## Comparing my model to others
+
+Fitting two more models to compare to my model prior. Model with predictors of birth length and gestational age in weeks. Model with birth head circumference, birth length, and baby sex including the interactions between all 3. 
+
+```{r}
+length_ga_model = 
+  lm(bwt ~ blength + gaweeks, data = birthweight_df)
+
+length_ga_model |> 
+  broom::tidy() |>
+  select(term, estimate, std.error, p.value) |>
+  knitr::kable(digits = 3)
+
+interaction_model = 
+  lm(bwt ~ bhead * blength * babysex, data = birthweight_df)
+
+interaction_model |> 
+  broom::tidy() |>
+  select(term, estimate, std.error, p.value) |>
+  knitr::kable(digits = 3)
+```
+
+We see the ouputs above from these models. 
+
+### Comparisons of these models to mine
+
+We create 100 training and testing splits and fit each model on each training data set.
+```{r}
+cv_df = 
+  modelr::crossv_mc(birthweight_df, n = 100) |>
+  mutate(
+    my_mod = map(train, \(df) lm(bwt ~ blength + bhead + gaweeks + smoken + wtgain, data = df)),
+    length_ga_mod = map(train, \(df) lm(bwt ~ blength + gaweeks, data = df)),
+    interaction_mod = map(train, \(df) lm(bwt ~ bhead * blength * babysex, data = df))
+  ) |>
+  mutate(
+    rmse_my_model = map2_dbl(my_mod, test, \(mod, df) modelr::rmse(model = mod, data = df)),
+    rmse_length_ga = map2_dbl(length_ga_mod, test, \(mod, df) modelr::rmse(model = mod, data = df)),
+    rmse_interaction = map2_dbl(interaction_mod, test, \(mod, df) modelr::rmse(model = mod, data = df))
+  )
+```
+
+We then calculate and plot the cross validated prediction error 
+```{r}
+rmse_df = 
+  cv_df |>
+  select(starts_with("rmse")) |>
+  pivot_longer(
+    everything(),
+    names_to = "model",
+    values_to = "rmse",
+    names_prefix = "rmse_"
+  )
+
+rmse_df |>
+  ggplot(aes(x = model, y = rmse)) +
+  geom_violin() +
+  labs(
+    title = "Cross-Validated Prediction Error by Model",
+    x = "Model",
+    y = "RMSE (grams)"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+rmse_df |>
+  group_by(model) |>
+  summarize(mean_rmse = mean(rmse)) |>
+  arrange(mean_rmse) |>
+  knitr::kable(digits = 1, caption = "Mean RMSE by model")
+```
+
+Based on the mean RMSE, my model predicts birth weight overall similar compared to the interaction model. The mean RMSE for my model was slightly lower at 283.6 g vs. 289 g but that slight difference may not be clinically meaningful. However, my model is more clinically useful/understandable compared to a complex interaction based model. Length and gestational age has the highest mean RMSE and on the violin plot, we see there was higher variance for that model as well. Our model is overall therefore preferred as it is easier to understand compared to interaction terms and slightly outperforms the interaction model although not clinically relevant. 
 
   
